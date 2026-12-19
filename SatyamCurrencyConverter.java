@@ -12,10 +12,9 @@ public class SatyamCurrencyConverter extends JFrame {
 
     private Map<String, Double> rateMap = new HashMap<>();
     private Map<String, String> currencyNames = new LinkedHashMap<>();
-    private boolean usingOffline = false;
 
-    private final String API_KEY = "fca_live_cU0ziNJvaNawUqJZJ7J5OlQWMRR2ldn5APYHizUE";
-    private final String API_URL = "https://api.freecurrencyapi.com/v1/latest?apikey=" + API_KEY;
+    private boolean usingOffline = false;
+    private static final String API_URL = "https://api.freecurrencyapi.com/v1/latest";
 
     public SatyamCurrencyConverter() {
         setTitle("Satyam Currency Converter");
@@ -91,20 +90,28 @@ public class SatyamCurrencyConverter extends JFrame {
     }
 
     private void loadRates() {
+        String apiKey = System.getenv("FREECURRENCYAPI_KEY");
+        if (apiKey == null || apiKey.trim().isEmpty()) {
+            loadOfflineRates();
+            return;
+        }
+
+        HttpURLConnection conn = null;
         try {
-            URL url = new URL(API_URL);
-            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-            conn.setRequestMethod("GET");
+            conn = (HttpURLConnection) URI.create(API_URL).toURL().openConnection();
+            conn.setInstanceFollowRedirects(false);
+            conn.setConnectTimeout(5000);
+            conn.setReadTimeout(5000);
+            conn.setRequestProperty("apikey", apiKey.trim());
 
-            BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(conn.getInputStream()));
             StringBuilder response = new StringBuilder();
-            String line;
-
-            while ((line = reader.readLine()) != null) {
-                response.append(line);
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(conn.getInputStream(), java.nio.charset.StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    response.append(line);
+                }
             }
-            reader.close();
 
             String json = response.toString();
             String[] items = json.split("\"data\":\\{")[1].split("}")[0].split(",");
@@ -121,14 +128,22 @@ public class SatyamCurrencyConverter extends JFrame {
                 }
             }
 
+            if (rateMap.isEmpty()) {
+                loadOfflineRates();
+            }
         } catch (Exception e) {
-            usingOffline = true;
             loadOfflineRates();
-            outputLabel.setText("Offline Mode: Live rates not available.");
+        } finally {
+            if (conn != null) conn.disconnect();
         }
     }
 
     private void loadOfflineRates() {
+        usingOffline = true;
+        rateMap.clear();
+        fromDropdown.removeAllItems();
+        toDropdown.removeAllItems();
+        outputLabel.setText("Offline mode: using sample rates.");
         rateMap.put("INR", 83.0);
         rateMap.put("USD", 1.0);
         rateMap.put("EUR", 0.91);
@@ -177,7 +192,8 @@ public class SatyamCurrencyConverter extends JFrame {
             }
 
             double result = (toRate / fromRate) * amount;
-            outputLabel.setText(String.format("%.2f %s = %.2f %s", amount, from, result, to));
+            outputLabel.setText(String.format("%.2f %s = %.2f %s%s", amount, from, result, to,
+                    usingOffline ? " (sample rates)" : ""));
         } catch (NumberFormatException e) {
             outputLabel.setText("Enter a valid number.");
         }
