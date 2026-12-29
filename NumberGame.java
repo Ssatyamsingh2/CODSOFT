@@ -178,11 +178,13 @@ public class NumberGame extends JFrame {
     }
 
     public void startTimer() {
+        lblTimer.setText("Time left: " + timeLimit + " seconds");
         gameTimer = new Timer(1000, new ActionListener() {
             int timeRemaining = timeLimit;
             public void actionPerformed(ActionEvent e) {
-                if (timeRemaining > 0 && gameActive) {
-                    timeRemaining--;
+                if (!gameActive || e.getSource() != gameTimer) return;
+                timeRemaining--;
+                if (timeRemaining > 0) {
                     lblTimer.setText("Time left: " + timeRemaining + " seconds");
                 } else {
                     ((Timer)e.getSource()).stop();
