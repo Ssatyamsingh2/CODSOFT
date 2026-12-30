@@ -58,6 +58,13 @@ public class StudentGrade extends JFrame implements ActionListener{
          int Marks4=Integer.parseInt(marks4.getText());
          int Marks5=Integer.parseInt(marks5.getText());
 
+         for (int mark : new int[]{Marks1, Marks2, Marks3, Marks4, Marks5}) {
+            if (mark < 0 || mark > 100) {
+               resultArea.setText("Enter marks from 0 to 100.");
+               return;
+            }
+         }
+
          int total= Marks1+Marks2+Marks3+Marks4+Marks5;
          double percentage=(total*100.0)/500;
          double cgpa=(total/5.0)/10.0;
